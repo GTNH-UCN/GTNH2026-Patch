@@ -1,0 +1,35 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Zip patch files
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          mkdir -p /tmp/pkg
+          rsync -a --exclude=.git --exclude=.github ./ /tmp/pkg/
+          cd /tmp/pkg
+          zip -r "$GITHUB_WORKSPACE/GTNH2026-Patch-$SHORT_SHA.zip" .
+          echo "ZIP_NAME=GTNH2026-Patch-$SHORT_SHA.zip" >> "$GITHUB_ENV"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          body: |
+            Auto-built from push to main.
+            Commit: ${{ github.sha }}
+          files: ${{ env.ZIP_NAME }}
