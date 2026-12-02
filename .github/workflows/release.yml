@@ -3,33 +3,60 @@ name: Build and Release
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  verify:
+    name: Verify release generator
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Zip patch files
-        run: |
-          SHORT_SHA=$(git rev-parse --short HEAD)
-          mkdir -p /tmp/pkg
-          rsync -a --exclude=.git --exclude=.github ./ /tmp/pkg/
-          cd /tmp/pkg
-          zip -r "$GITHUB_WORKSPACE/GTNH2026-Patch-$SHORT_SHA.zip" .
-          echo "ZIP_NAME=GTNH2026-Patch-$SHORT_SHA.zip" >> "$GITHUB_ENV"
-
-      - name: Create release
-        uses: softprops/action-gh-release@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
-          body: |
-            Auto-built from push to main.
-            Commit: ${{ github.sha }}
-          files: ${{ env.ZIP_NAME }}
+          python-version: "3.12"
+      - name: Run generator tests
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python scripts/test_build_release.py
+
+  release:
+    name: Publish complete incremental snapshot
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: patch-release-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: build-${{ github.run_number }}-${{ github.run_attempt }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build manifest and individual assets
+        run: python scripts/build_release.py --repo "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --output .release-dist
+      - name: Create unpublished draft for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf 'Immutable YAGP incremental snapshot.\nCommit: %s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/release-notes.txt"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" --notes-file "$RUNNER_TEMP/release-notes.txt"
+      - name: Upload all payload assets before the manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" .release-dist/file-*.bin --repo "$GITHUB_REPOSITORY"
+          gh release upload "$RELEASE_TAG" .release-dist/manifest.json --repo "$GITHUB_REPOSITORY"
+      - name: Publish only after every upload succeeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
