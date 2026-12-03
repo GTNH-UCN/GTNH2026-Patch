@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -164,6 +166,56 @@ class ManifestTests(unittest.TestCase):
         (self.source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "不一致"):
             generate(self.source, check=True)
+
+
+    def test_size_requires_nonnegative_int64_and_check_never_rewrites(self) -> None:
+        original = generate(self.source)
+        for value in (1.0, True, False, None, -1, 1 << 63, "1", "missing"):
+            with self.subTest(value=value):
+                manifest = json.loads(json.dumps(original))
+                if value == "missing":
+                    del manifest["files"][0]["size"]
+                else:
+                    manifest["files"][0]["size"] = value
+                body = json.dumps(manifest).encode("utf-8")
+                path = self.source / "manifest.json"
+                path.write_bytes(body)
+                for check in (True, False):
+                    with self.assertRaisesRegex(ValueError, "size"):
+                        generate(self.source, check=check)
+                    self.assertEqual(path.read_bytes(), body)
+        (self.source / "manifest.json").write_text(json.dumps(original), encoding="utf-8")
+        self.write("config/empty.cfg", b"")
+        generated = generate(self.source)
+        self.assertEqual(generate(self.source, check=True), generated)
+        self.assertEqual(next(item["size"] for item in generated["files"]
+                              if item["path"] == "config/empty.cfg"), 0)
+        # 生成允许资源内容已经改变，不能要求旧摘要仍等于新资源。
+        self.write("mods/Example-2.0.jar", b"new content")
+        self.assertEqual(generate(self.source)["files"][-1]["size"], len(b"new content"))
+
+    @unittest.skipUnless(shutil.which("git"), "字节保真验证需要 Git")
+    def test_payload_attributes_preserve_lf_crlf_and_binary_with_autocrlf(self) -> None:
+        attributes = Path(__file__).resolve().parents[1] / ".gitattributes"
+        (self.source / ".gitattributes").write_bytes(attributes.read_bytes())
+        samples = {"config/lf.xml": b"<a>\nline\n</a>\n",
+                   "config/crlf.xml": b"<a>\r\nline\r\n</a>\r\n",
+                   "mods/nested/content.jar": b"PK\x00\xff\r\n\n"}
+        for path, body in samples.items():
+            self.write(path, body)
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(self.source), *args],
+                                           stderr=subprocess.PIPE)
+        git("init", "--quiet")
+        git("config", "core.autocrlf", "true")
+        git("add", ".gitattributes", "mods", "config")
+        for path, expected in samples.items():
+            with self.subTest(path=path):
+                self.assertEqual((self.source / path).read_bytes(), expected)
+                self.assertEqual(git("show", ":" + path), expected)
+                self.assertEqual(git("cat-file", "--filters", ":" + path), expected)
+        manifest = generate(self.source)
+        self.assertEqual(generate(self.source, check=True), manifest)
 
 
 if __name__ == "__main__":

@@ -56,6 +56,11 @@ def read_manifest(source: Path) -> dict | None:
             or manifest["schema_version"] != 2 or not isinstance(manifest.get("files"), list)
             or not isinstance(manifest.get("directories"), list)):
         raise ValueError("manifest.json 必须使用 schema_version 2、files 和 directories 数组")
+    for entry in manifest["files"]:
+        if not isinstance(entry, dict) or type(entry.get("size")) is not int:
+            raise ValueError("清单文件必须声明整数 size，不能是布尔值、浮点数或 null")
+        if not 0 <= entry["size"] <= (1 << 63) - 1:
+            raise ValueError("清单文件 size 必须在非负 int64 范围内")
     directories = manifest["directories"]
     for path in directories:
         validate_path(path)
