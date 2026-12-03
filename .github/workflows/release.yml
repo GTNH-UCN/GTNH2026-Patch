@@ -1,4 +1,4 @@
-name: Build and Release
+name: Verify main manifest
 
 on:
   push:
@@ -12,51 +12,16 @@ permissions:
 
 jobs:
   verify:
-    name: Verify release generator
+    name: Verify complete client snapshot
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Run generator tests
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: python scripts/test_build_release.py
-
-  release:
-    name: Publish complete incremental snapshot
-    needs: verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: patch-release-${{ github.repository }}
-      cancel-in-progress: false
     env:
-      RELEASE_TAG: build-${{ github.run_number }}-${{ github.run_attempt }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build manifest and individual assets
-        run: python scripts/build_release.py --repo "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --output .release-dist
-      - name: Create unpublished draft for this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          printf 'Immutable YAGP incremental snapshot.\nCommit: %s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/release-notes.txt"
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" --notes-file "$RUNNER_TEMP/release-notes.txt"
-      - name: Upload all payload assets before the manifest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "$RELEASE_TAG" .release-dist/file-*.bin --repo "$GITHUB_REPOSITORY"
-          gh release upload "$RELEASE_TAG" .release-dist/manifest.json --repo "$GITHUB_REPOSITORY"
-      - name: Publish only after every upload succeeds
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Test manifest generator
+        run: python scripts/test_build_manifest.py
+      - name: Verify committed manifest against all payload files
+        run: python scripts/build_manifest.py --check

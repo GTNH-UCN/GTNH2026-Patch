@@ -1,45 +1,47 @@
 # GTNH2026 Patch
 
-本仓库为 [YAGP](https://github.com/GTNH-UCN/Yet-Another-GTNH-Patcher) 提供受管 Mod 与配置补丁。
+本仓库为 [YAGP 2.0](https://github.com/GTNH-UCN/Yet-Another-GTNH-Patcher) 提供专用客户端的完整 Mod 清单与配置补丁。原包 Mod、附属 Mod 和 Mod 资源统一从本仓库下载。
 
-## 补丁资源
+## 资源与目录
 
-- `mods/`：仅允许直属的 `名称版本__yagp__.jar` 文件，标记位于 `.jar` 扩展名前。
-- `config/`：完整保留需要分发的配置目录结构。
-- 脚本、文档、`.git`、`.github` 等不进入补丁资源。
+- `mods/`：递归分发全部普通文件，保留原始文件名和目录结构，不再要求 `__yagp__` 后缀；包括子目录中的 JAR、ZIP 和 OGG。
+- `config/`：递归分发需要覆盖的配置，未列入清单的本地配置不会因此被删除。
+- 空目录由清单的 `directories` 显式声明，例如 `mods/1.7.10`；Git 不跟踪空目录，但客户端会建立它们。
+- 脚本、文档、`.git`、`.github` 以及本地 `mods/.yagcignore` 不属于分发资源。生成器发现资源目录内的 `.yagcignore` 会报错，避免上传玩家偏好。
 
-资源中不允许符号链接、特殊文件、大小写冲突或 Windows 不支持的路径。发布快照至少包含一个受管 Mod，防止空清单导致误清理。原包 Mod 及玩家自装 Mod 不应加入此仓库。
+资源不得包含符号链接、特殊文件、大小写冲突或 Windows 不支持的路径。完整快照至少包含一个 Mod 目录文件；清单必须与全部资源一起提交。
 
-## 自动发布
+## 从 main 分发
 
-推送 `main` 或在 `main` 手动运行 `Build and Release` 后：
+YAGP 2.0 先解析 `main` 为固定提交 SHA，再从同一提交读取根目录 `manifest.json` 和变化文件。单次同步不会因为 main 更新而混装版本。所有下载校验 SHA-256 和大小，本地一致的文件跳过下载。清单不包含外部下载地址，也不需要打包或创建 Release。
 
-1. 运行标准库单元测试。
-2. 生成完整 `manifest.json` 和每个资源的独立附件，不再生成整包 ZIP。
-3. 为实际构建的提交创建草稿 Release，标签为 `build-<运行号>-<尝试号>`。
-4. 上传所有文件附件，最后上传清单；全部成功后才公开并设为 latest。
-
-工作流串行发布，不覆盖已有 Release 或附件。失败会保留草稿，先前 latest 不受影响；重试使用新的尝试号。草稿不会被 YAGP 的 latest 查询选中。
+旧 GitHub Releases 保持原样供旧客户端使用；本仓库工作流只测试、校验清单，不再自动创建或修改 Release。旧版 YAGP 不支持新的 main 清单，用户需升级到 2.0。
 
 ### 清单协议
 
 ```json
-{"version":"build-3-1","files":[
-{"path":"mods/Example-1.0__yagp__.jar","sha256":"<64 位小写 SHA-256>","size":1234,"url":"https://github.com/GTNH-UCN/GTNH2026-Patch/releases/download/build-3-1/file-<路径 SHA-256>.bin"}
-]}
+{"schema_version":2,"files":[
+{"path":"mods/Example-2.0.jar","sha256":"<64 位小写 SHA-256>","size":1234},
+{"path":"mods/ic2/EJML-core-0.26.jar","sha256":"<64 位小写 SHA-256>","size":341614}
+],"directories":["mods/1.7.10"]}
 ```
 
-`path` 是相对具体 `.minecraft` 的规范路径，`size` 为字节数，`sha256` 是对应附件内容哈希。清单包含当前全部 Mod 与配置，客户端根据哈希只下载缺少或变化的文件，再在同步成功后清理过期受管 Mod。24 个指定手动 Mod 的接管确认由 YAGP 执行。
+`path` 是相对游戏实例的规范 `/` 路径；`size` 为字节数。客户端根据已固定的仓库提交构造下载地址，不在清单里嵌入自身提交 SHA。每个文件记录单独一行，按路径排序，UTF-8 写入。
 
-附件名采用 `file-<相对路径 UTF-8 的 SHA-256>.bin`，只含 ASCII。它与清单中的安装路径独立，避免中文、空格、`+` 或同名配置导致附件名称/URL 冲突。客户端仍安装为清单里的原始文件名。
+客户端会列出待移除的清单外 Mod，允许逐项选择删除或忽略；忽略列表保存在本地 `mods/.yagcignore`，不会上传到本仓库。忽略不能阻止目标清单中的文件校验或安装，也不保证额外 Mod 与当前整合包兼容。
 
-## 本地验证
+## 维护与验证
 
-需要 Python 3.12+，仅使用标准库：
+需要 Python 3.12+，仅使用标准库。在仓库根目录运行：
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_build_release.py
-python3 scripts/build_release.py --repo GTNH-UCN/GTNH2026-Patch --tag build-local-1 --output /tmp/gtnh-patch-assets
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_build_manifest.py
+python3 scripts/build_manifest.py
+python3 scripts/build_manifest.py --check
 ```
 
-输出目录必须不存在或为空，且不得覆盖源目录或位于 `mods/`、`config/` 内。可以通过 `--source <目录>` 检查测试资源；脚本只读取原始补丁文件。构建不会提交、推送或发布；网络发布只由 GitHub Actions 执行。
+生成命令只读取 `mods/`、`config/`，计算 SHA-256，并原子替换根目录清单；不复制资源、不提交、不推送。`--check` 只读比较已提交清单与当前完整资源，任何文件遗漏、额外条目、大小或摘要不符都会失败。可以使用 `--source <目录>` 验证其他源目录。
+
+已有空目录声明在重新生成时保留，因此从 Git 全新检出后不会丢失 `mods/1.7.10`。添加空目录可以先在本地创建再生成；移除空目录须同时移除本地空目录及清单中的对应声明，再重新生成。含有文件或更深空目录的父目录由安装过程自然建立，不另列冗余声明。
+
+维护者应先完成本地测试和 `--check`，再把资源、工具及清单作为一个完整提交推送到 `main`。main 是直接发布入口，推送后的 GitHub Actions 校验不构成发布前门禁。工作流会再次运行相同验证，但不会修复或自动提交不一致的清单。
