@@ -4,7 +4,11 @@
 
 ## 分发快照与最近调整
 
-当前工作区清单共 **300 个文件**，其中 `mods/` 276 项、`config/` 24 项，共 675,795,726 字节，另声明空目录 `mods/1.7.10`。线上分发内容以 main 对应提交的 `manifest.json` 为准。
+当前工作区清单共 **301 个文件**，其中 `mods/` 277 项、`config/` 24 项，共 675,799,089 字节，另声明空目录 `mods/1.7.10`。线上分发内容以 main 对应提交的 `manifest.json` 为准。
+
+2026-12-14 更新：
+
+- 新增 `abfluidfix-1.0.0__yagp__.jar`（轻量客户端可选 Late Mixin 补丁，`acceptableRemoteVersions = "*"`），修复在未安装 TST 的联机服中向探险背包（Adventure Backpack）Shift+左键放入空流体容器时 `FluidUtils` 调用 `Fluid.getID()` 引发的 `NullPointerException` 崩溃，不修改原版 `adventurebackpack-1.4.28-GTNH.jar`。
 
 2026-12-10 更新：
 
