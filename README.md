@@ -10,6 +10,7 @@
 
 - 将 TwistSpaceTechnology 0.8.5 替换为 `TwistSpaceTechnology-0.8.6__yagp__.jar`。
 - Forge 要求客户端和服务端使用同一版本，切换时需一起更新。
+- 更正 OmniOcular 机器状态提示：`倪哥正在超辛勤工作` 改为 `摸哥正在超辛勤工作`。
 
 2026-12-10 更新：
 

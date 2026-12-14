@@ -489,7 +489,7 @@
 		</line>
     -->
 		<line displayname="§b机器加工">
-			if(nbt['mWorks']==0 && nbt['mActive']==1){return rainbow("倪哥正在超辛勤工作")}
+			if(nbt['mWorks']==0 && nbt['mActive']==1){return rainbow("摸哥正在超辛勤工作")}
 			if(nbt['mWorks']==0 && nbt['mActive']==0){return rainbow("摸哥正在快乐摸鱼", 0, 270, 1)}
 			if(nbt['mWorks']==1 && nbt['mActive']==1){return rainbow("激爽下班")}
 			if(nbt['mWorks']==1){return rainbow("农具已经被正确安放", 0, 270, 1)}
