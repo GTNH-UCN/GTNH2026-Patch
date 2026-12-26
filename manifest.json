@@ -1,4 +1,5 @@
 {"schema_version":2,"files":[
+{"path":"config/InGameInfoXML/InGameInfo_zh_CN.xml","sha256":"cbe3f24fcc0c36e2b16fdb2c45a3b1fab3b50e18674ddf08cae3916625ec4069","size":88479},
 {"path":"config/OmniOcular/AWWayofTime.xml","sha256":"2068582117332a6c010c26822c0682e41538b02d9e30e57df903a12e46cdf4f1","size":2366},
 {"path":"config/OmniOcular/AdvancedSolarPanel.xml","sha256":"01b9eaaf69d05126bdecd5b79026e495a5599d88af03f7e4c6555fb89102a758","size":1439},
 {"path":"config/OmniOcular/Avaritia.xml","sha256":"828b720b96925848054e8a1e51044a18807e3ccf2b22e18445f29d5ccb555e06","size":6865},
